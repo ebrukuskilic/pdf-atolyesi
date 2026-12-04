@@ -271,7 +271,7 @@ function errMsg(e){
   if(/[çğıöşüÇĞİÖŞÜ]/.test(m)&&m.length<140)return m;
   return'İşlem tamamlanamadı. Tekrar deneyin';
 }
-const APP_VER='sürüm 1.6 · 04.12.2026';
+const APP_VER='sürüm 1.6.1 · 04.12.2026';
 const FR=[[0x20,0x24F],[0x370,0x3FF],[0x400,0x45F],[0x2000,0x206F],[0x20A0,0x20BF],[0x2100,0x214F],[0x2190,0x21FF],[0x2200,0x222F],[0x25A0,0x25FF],[0x2600,0x2610],[0x2713,0x2717]];
 function badChars(t){const out=new Set();for(const ch of String(t)){const c=ch.codePointAt(0);if(c===10||c===9||c===13)continue;if(!FR.some(r=>c>=r[0]&&c<=r[1]))out.add(ch);}return[...out];}
 function freshIfEmpty(){if(!S.pages.length){S.docId=null;S.named=false;S.name='belge';}}
@@ -536,6 +536,7 @@ function zoomTo(z,cx,cy){
 function select(a){S.selA=a;updProps();drawOv();}
 function onDown(e){
   if(e.button>0)return;try{ovCv.setPointerCapture(e.pointerId);}catch(_){}
+  if(e.isPrimary){ptrs.clear();pinch=null;}
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size===2){act=null;const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,z:S.zoom,mx:(a.x+b.x)/2,my:(a.y+b.y)/2};drawOv();return;}
   if(ptrs.size>2)return;
@@ -580,7 +581,8 @@ function onUp(e){
   else if(a.k==='resize'&&a.snapped)updProps();
   drawOv();if(S.dirty)draftSoon();
 }
-ovCv.addEventListener('pointerdown',onDown);ovCv.addEventListener('pointermove',onMove);ovCv.addEventListener('pointerup',onUp);ovCv.addEventListener('pointercancel',onUp);
+ovCv.addEventListener('pointerdown',onDown);ovCv.addEventListener('pointermove',onMove);ovCv.addEventListener('pointerup',onUp);ovCv.addEventListener('pointercancel',onUp);ovCv.addEventListener('lostpointercapture',e=>{if(ptrs.has(e.pointerId))onUp(e);});
+addEventListener('pointerup',e=>{if(ptrs.has(e.pointerId))onUp(e);});addEventListener('pointercancel',e=>{if(ptrs.has(e.pointerId))onUp(e);});
 sc.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();zoomTo(S.zoom*(e.deltaY<0?1.1:0.9),e.clientX,e.clientY);}},{passive:false});
 
 const TOOLS=[['hand','Seç / Kaydır'],['text','Yazı ekle'],['edit','Yazıyı değiştir'],['draw','Kalem'],['hl','Vurgula'],['ul','Altını çiz'],['st','Üstünü çiz'],['note','Not'],['white','Beyazlat'],['rect','Dikdörtgen'],['ellipse','Elips'],['line','Çizgi'],['arrow','Ok'],['redact','Karart'],['crop','Kırp']];
