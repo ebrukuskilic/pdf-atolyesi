@@ -1,4 +1,4 @@
-const V='pdf-atolyesi-v5',OCR='pdf-ocr-v1',KEEP=[V,OCR,'pdf-shared'];
+const V='pdf-atolyesi-v6',OCR='pdf-ocr-v1',KEEP=[V,OCR,'pdf-shared'];
 const ASSETS=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png','lib/pdf.min.js','lib/pdf.worker.min.js','lib/pdf-lib.min.js','lib/fontkit.umd.min.js','fonts/DejaVuSans.ttf','fonts/DejaVuSans-Bold.ttf','fonts/DejaVuSerif.ttf','fonts/DejaVuSerif-Bold.ttf','fonts/DejaVuSansMono.ttf','fonts/DejaVuSansMono-Bold.ttf'];
 const ROOT=new URL('./',self.location).pathname;
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));});

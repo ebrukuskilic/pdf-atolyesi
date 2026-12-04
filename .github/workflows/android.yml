@@ -1,0 +1,45 @@
+name: Android APK
+on:
+  push:
+    paths: ['android/src/**', 'android/*.gradle', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Imza anahtari
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          cd android
+          if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > ci.jks
+          else keytool -genkeypair -keystore ci.jks -storepass pdfatolyesi -keypass pdfatolyesi -alias pdf -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=PDF Atolyesi"; fi
+      - name: Derle
+        env:
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          cd android
+          gradle assembleRelease --no-daemon --stacktrace > build-log.txt 2>&1
+      - name: Yayinla
+        if: always()
+        run: |
+          cd android
+          APK=$(ls build/outputs/apk/release/*.apk 2>/dev/null | head -1)
+          if [ -n "$APK" ]; then cp "$APK" PDF-Atolyesi.apk; git add -f PDF-Atolyesi.apk; fi
+          tail -c 60000 build-log.txt > build-log.tmp && mv build-log.tmp build-log.txt
+          git add -f build-log.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "APK derlendi [skip ci]" || exit 0
+          git pull --rebase origin main
+          git push

@@ -14,14 +14,16 @@ Birleştirme, bölme, sıralama, döndürme · yazı, imza, resim, damga, not ·
 - `manifest.webmanifest` — ana ekrana kurulum, paylaşımdan açma
 - `lib/`, `fonts/`, `ocr/` — paketli kütüphaneler (bkz. `THIRD-PARTY-NOTICES.md`)
 - `tests/smoke.py` — otomatik duman testi
+- `android/` — Android uygulaması (APK) kaynağı; bkz. `android/README.md`
 
 ## Yeni sürüm yayınlarken
 1. `index.html` içindeki `APP_VER` değerini artırın.
-2. `sw.js` içindeki `V` adını artırın (ör. `pdf-atolyesi-v6`); yoksa kütüphane dosyaları eski kalır.
+2. `sw.js` içindeki `V` adını artırın (ör. `pdf-atolyesi-v7`); yoksa kütüphane dosyaları eski kalır.
 3. `python3 tests/smoke.py` çalıştırın; "0 hata" görmeden yayınlamayın.
 4. `main` dalına gönderin; GitHub Pages bir iki dakikada yayınlar.
 
 ## Sürümler
+- **1.6 (04.12.2026)** — Canlı kamerayla tarama (otomatik çekim); Android uygulaması (APK) için köprü: "Birlikte aç", İndirilenler'e kaydetme, paylaşma, yazdırma.
 - **1.5 (04.12.2026)** — Otomatik taslak ve çıkış uyarısı; Belgelerim'de düzenlenebilir kayıt; form ve içindekileri koruyan kayıt; "tamamen sil" seçeneği; şifre tekrarı; belgede arama, gece modu, iki parmakla yakınlaştırma; yazıya oturan vurgu ve çizgi, not, ✓ ✗ işaretleri; sıraya taşı, sayfa düzeni, yazdır; ayrı İndir/Paylaş; yedekleme; iptal düğmesi.
 - **1.4 (03.12.2026)** — Belgelerim, okuma görünümü, paylaşımdan açma.
 - **1.3 (03.12.2026)** — Belge tarama, tutamaçlı kırpma.

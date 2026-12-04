@@ -145,6 +145,20 @@ canvas.rp{width:var(--rw)}
 #tbar textarea{flex:1;min-width:160px;height:44px;resize:none}
 #tbar .hint{white-space:normal;max-width:40%}
 @media print{html,body{height:auto!important;overflow:visible!important;display:block!important;background:#fff}body>*{display:none!important}#printBox{display:block!important}#printBox img{width:100%;display:block;page-break-after:always;break-after:page}}
+.ov.cam{background:#000;padding:0;flex-direction:column;align-items:stretch;justify-content:flex-start;color:#fff;z-index:55}
+.camt,.camb{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;flex-shrink:0}
+.cams{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.camw{position:relative;transition:opacity .12s}
+.camw.fl{opacity:.25}
+.camw video{width:100%;height:100%;display:block;object-fit:fill}
+.camw canvas{position:absolute;inset:0;width:100%;height:100%}
+.camh{text-align:center;padding:6px;font-size:14px;min-height:32px}
+.camc{font-weight:700}
+.cam button,.cam select{background:#2e2c38;border-color:#3f3d4b;color:#fff}
+.cam button.on{background:#14532d;border-color:#22c55e;color:#fff}
+.cam button.pri{background:#fff;color:#111;border-color:#fff}
+.cam .shot{width:68px;height:68px;border-radius:50%;background:#fff;border:5px solid #9ca3af;padding:0;flex-shrink:0}
+#hApk[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -168,6 +182,7 @@ canvas.rp{width:var(--rw)}
       <button id="hScan">Belge tara<span>Kamerayla çekin, kenarları düzeltin</span></button>
       <button id="hBlank">Boş PDF başlat<span>A4 boş sayfa</span></button>
     </div>
+    <a id="hApk" hidden href="android/PDF-Atolyesi.apk" style="display:block;margin-bottom:18px">Android uygulamasını indir (APK) — PDF'e dokununca "Birlikte aç" listesinde çıkar</a>
     <button id="hInstall" hidden style="margin-bottom:18px">Masaüstü uygulaması olarak kur</button>
     <div id="lib"></div>
     <ul class="feat">
@@ -256,7 +271,7 @@ function errMsg(e){
   if(/[çğıöşüÇĞİÖŞÜ]/.test(m)&&m.length<140)return m;
   return'İşlem tamamlanamadı. Tekrar deneyin';
 }
-const APP_VER='sürüm 1.5 · 04.12.2026';
+const APP_VER='sürüm 1.6 · 04.12.2026';
 const FR=[[0x20,0x24F],[0x370,0x3FF],[0x400,0x45F],[0x2000,0x206F],[0x20A0,0x20BF],[0x2100,0x214F],[0x2190,0x21FF],[0x2200,0x222F],[0x25A0,0x25FF],[0x2600,0x2610],[0x2713,0x2717]];
 function badChars(t){const out=new Set();for(const ch of String(t)){const c=ch.codePointAt(0);if(c===10||c===9||c===13)continue;if(!FR.some(r=>c>=r[0]&&c<=r[1]))out.add(ch);}return[...out];}
 function freshIfEmpty(){if(!S.pages.length){S.docId=null;S.named=false;S.name='belge';}}
@@ -265,18 +280,20 @@ function sel(opts,val){return h('select',null,opts.map(([v,l])=>h('option',{valu
 function pickFiles(accept,multiple,capture){return new Promise(res=>{const i=h('input',{type:'file',accept,multiple,style:'display:none'});if(capture)i.setAttribute('capture',capture);i.onchange=()=>{res([...i.files]);i.remove();};i.addEventListener('cancel',()=>{res([]);i.remove();});document.body.append(i);i.click();});}
 
 /* ---------- saving ---------- */
+const NAT=window.PdfNative||null;
 let DL=null;const inHost=!!(window.claude&&window.claude.use);
 if(inHost){window.claude.use('downloads').then(d=>{DL=d;}).catch(()=>{});
   window.claude.use('desktop').then(async d=>{try{if(d&&d.install&&await d.install.state()==='available'){const b=$('#hInstall');b.hidden=false;b.onclick=()=>d.install.request().catch(()=>{});}}catch(e){}}).catch(()=>{});}
 async function saveFile(name,data,mime,mode){
   const blob=data instanceof Blob?data:new Blob([data],{type:mime});
+  if(NAT){try{await natSend(name,mime,blob,mode==='share'?'share':'save');if(mode!=='share')toast('İndirilenler klasörüne kaydedildi: '+name,4000);return true;}catch(e){console.error(e);toast('Kaydedilemedi: '+errMsg(e),5000);return false;}}
   if(DL){try{await DL.save({filename:name,data:blob});toast('Kaydedildi: '+name);return true;}
     catch(e){const c=e&&e.code;toast(c==='declined'?'Kaydetme iptal edildi':c==='host_unavailable'?'Bu uygulama dosya kaydedemiyor; sayfayı tarayıcıda açın':c==='rate_limited'?'Biraz bekleyip tekrar deneyin':'Kaydedilemedi ('+(c||'hata')+')',4500);return false;}}
   if(inHost){toast('Bu görünümde indirme kullanılamıyor; sayfayı tarayıcıda açın',4500);return false;}
   if(mode==='share'){try{await navigator.share({files:[new File([blob],name,{type:mime||blob.type})]});return true;}catch(e){if(!(e&&e.name==='AbortError'))toast('Paylaşılamadı');return false;}}
   const a=h('a',{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast('İndiriliyor: '+name);return true;
 }
-function canShare(){try{return!inHost&&!!navigator.canShare&&navigator.canShare({files:[new File([new Blob(['a'])],'a.pdf',{type:'application/pdf'})]});}catch(e){return false;}}
+function canShare(){if(NAT)return true;try{return!inHost&&!!navigator.canShare&&navigator.canShare({files:[new File([new Blob(['a'])],'a.pdf',{type:'application/pdf'})]});}catch(e){return false;}}
 function showFiles(files,title='Dosya hazır'){
   const mimeOf=n=>/\.pdf$/.test(n)?'application/pdf':/\.png$/.test(n)?'image/png':/\.jpg$/.test(n)?'image/jpeg':/\.zip$/.test(n)?'application/zip':/\.docx$/.test(n)?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':/\.xlsx$/.test(n)?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'text/plain';
   const sh=canShare();
@@ -907,7 +924,7 @@ async function printTool(){
   const box=$('#printBox');box.textContent='';
   try{for(let i=0;i<n;i++){busy('Yazdırmaya hazırlanıyor… '+(i+1)+'/'+n,true);await tick();chk();const c=await renderPage(S.pages[i],150/72);box.append(h('img',{src:c.toDataURL('image/jpeg',0.9),alt:'Sayfa '+(i+1)}));c.width=c.height=0;}}
   catch(e){box.textContent='';throw e;}finally{busy(null);}
-  await new Promise(r=>setTimeout(r,400));window.print();setTimeout(()=>{box.textContent='';},120000);
+  await new Promise(r=>setTimeout(r,400));if(NAT&&NAT.print)NAT.print();else window.print();setTimeout(()=>{box.textContent='';},120000);
 }
 function parseRanges(s,n){const out=[];for(const part of s.split(/[,;]+/)){const t=part.trim();if(!t)continue;const mm=t.match(/^(\d+)\s*(?:-\s*(\d+))?$/);if(!mm)return null;let a=+mm[1],b=mm[2]?+mm[2]:a;if(a<1||b>n||a>b)return null;const g=[];for(let i=a;i<=b;i++)g.push(i-1);out.push(g);}return out.length?out:null;}
 function splitTool(){
@@ -1182,7 +1199,7 @@ function docFilter(c,mode){
 function rot90(src,cw){const c=document.createElement('canvas');c.width=src.height;c.height=src.width;const x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(cw?Math.PI/2:-Math.PI/2);x.drawImage(src,-src.width/2,-src.height/2);return c;}
 const scan={pages:[],queue:[],at:null};
 function scanStart(at){scan.pages=[];scan.queue=[];scan.at=at===undefined?insertAt():at;scanMenu();}
-function scanNext(){const f=scan.queue.shift();if(f)scanEdit(f);else scanMenu();}
+function scanNext(){const f=scan.queue.shift();if(f)scanEdit(f);else if(scan.live){scan.live=false;liveScan();}else scanMenu();}
 function scanMenu(){
   const n=scan.pages.length;let m,acted=false;
   const go=cam=>async()=>{acted=true;const p=pickFiles('image/*',!cam,cam?'environment':null);m.close();const f=await p;if(f.length)scan.queue.push(...f);scanNext();};
@@ -1191,14 +1208,15 @@ function scanMenu(){
   if(n)acts.push({label:'Bitir ve sayfalara ekle',primary:true,fn:()=>{acted=true;return scanFinish();}});
   m=modal({title:n?n+' sayfa tarandı':'Belge tara',
     body:h('div',{class:'list'},h('p',{class:'note'},n?'Başka sayfa ekleyebilir ya da taramayı bitirebilirsiniz.':'Belgeyi düz ve koyu bir zemine koyun, tamamı görünecek şekilde çekin. Kenarları bir sonraki adımda düzeltirsiniz.'),
+      (!inHost&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)?h('button',{onclick:()=>{acted=true;m.close();liveScan();}},'Canlı tara (otomatik çekim)',h('span',null,'Kamera açık kalır; belge sabit durunca kendisi çeker')):null,
       h('button',{onclick:go(true)},n?'Yeni sayfa çek':'Kamerayla çek',h('span',null,'Telefonda kamera açılır; bilgisayarda dosya seçersiniz')),
       h('button',{onclick:go(false)},'Galeriden seç',h('span',null,'Bir veya birden çok fotoğraf'))),
     actions:acts,onClose:()=>{if(!acted&&scan.pages.length)scanFinish();}});
 }
 async function scanEdit(f){
-  let src;busy('Fotoğraf hazırlanıyor…');
-  try{src=await withImg(f,im=>applyEdits(im,defEdit(),2400,true));}catch(e){busy(null);toast('Resim açılamadı');return scanNext();}
-  busy(null);
+  let src;
+  if(f instanceof HTMLCanvasElement)src=f;
+  else{busy('Fotoğraf hazırlanıyor…');try{src=await withImg(f,im=>applyEdits(im,defEdit(),2400,true));}catch(e){busy(null);toast('Resim açılamadı');return scanNext();}busy(null);}
   let q=detectQuad(src)||fullQuad(),prev,drag=-1;const cv=h('canvas',{id:'scanCv'}),fl=sel([['doc','Belge (renkli, temiz)'],['bw','Siyah-beyaz'],['gray','Gri'],['orig','Fotoğraf (olduğu gibi)']],'doc');
   const mkPrev=()=>{const k=Math.min(1,1000/Math.max(src.width,src.height));prev=document.createElement('canvas');prev.width=Math.round(src.width*k);prev.height=Math.round(src.height*k);prev.getContext('2d').drawImage(src,0,0,prev.width,prev.height);cv.width=prev.width;cv.height=prev.height;};
   const draw=()=>{const x=cv.getContext('2d'),W=cv.width,H=cv.height,k=W/(cv.getBoundingClientRect().width||W);x.drawImage(prev,0,0);
@@ -1368,11 +1386,77 @@ function readerHit(k){const n=rSearch.hits.length;if(!n)return;rSearch.i=((k%n)+
   rs.addEventListener('touchstart',e=>{if(e.touches.length===2){d0=dist(e.touches)||1;z0=rz;}},{passive:true});
   rs.addEventListener('touchmove',e=>{if(e.touches.length===2&&d0){e.preventDefault();rz=clamp(z0*dist(e.touches)/d0,0.5,4);$('#readPages').style.setProperty('--rw',readerW()+'px');}},{passive:false});
   rs.addEventListener('touchend',e=>{if(d0&&e.touches.length<2){d0=0;renderReader(true);}});})();
-async function takeShared(){try{const c=await caches.open('pdf-shared'),keys=await c.keys(),fs=[];for(const k of keys){const r=await c.match(k),b=await r.blob();fs.push(new File([b],decodeURIComponent(r.headers.get('X-Name')||'belge.pdf'),{type:b.type}));await c.delete(k);}if(fs.length)openFiles(fs);}catch(e){console.warn(e);}}
+async function takeShared(){try{const c=await caches.open('pdf-shared'),keys=await c.keys(),fs=[];for(const k of keys){const r=await c.match(k),b=await r.blob();fs.push(new File([b],decodeURIComponent(r.headers.get('X-Name')||'belge.pdf'),{type:b.type}));await c.delete(k);}if(fs.length)await openIncoming(fs);}catch(e){console.warn(e);}}
+
+/* ---------- live camera scan, native app bridge ---------- */
+function liveScan(){
+  let stream=null,timer=null,closed=false,auto=true,last=null,stable=0,armed=true,busyShot=false,quad=null,shotQuad=null,shotAt=0,nulls=0;
+  const video=h('video',{autoplay:true,muted:true}),ovc=h('canvas'),wrapd=h('div',{class:'camw'},video,ovc),cnt=h('span',{class:'camc'}),hintEl=h('div',{class:'camh'},'Kamera açılıyor…'),small=document.createElement('canvas'),stage=h('div',{class:'cams'},wrapd);
+  video.setAttribute('playsinline','');video.playsInline=true;
+  const ov=h('div',{class:'ov cam'});ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Canlı tarama');
+  const fit=()=>{const vw=video.videoWidth,vh=video.videoHeight;if(!vw)return;const k=Math.min(stage.clientWidth/vw,stage.clientHeight/vh);wrapd.style.width=Math.floor(vw*k)+'px';wrapd.style.height=Math.floor(vh*k)+'px';ovc.width=Math.floor(vw*k);ovc.height=Math.floor(vh*k);};
+  const stop=()=>{if(closed)return;closed=true;clearInterval(timer);if(stream)stream.getTracks().forEach(t=>t.stop());removeEventListener('resize',fit);ov.remove();};
+  const upd=()=>{cnt.textContent=scan.pages.length?scan.pages.length+' sayfa çekildi':'';};
+  const fl=sel([['doc','Belge'],['bw','Siyah-beyaz'],['gray','Gri'],['orig','Fotoğraf']],scan.filter||'doc');fl.onchange=()=>{scan.filter=fl.value;};
+  const autoB=h('button',{class:'on',onclick:()=>{auto=!auto;autoB.classList.toggle('on',auto);autoB.textContent='Otomatik: '+(auto?'açık':'kapalı');}},'Otomatik: açık');
+  let torch=false;const torchB=h('button',{hidden:true,onclick:async()=>{try{torch=!torch;await stream.getVideoTracks()[0].applyConstraints({advanced:[{torch}]});torchB.classList.toggle('on',torch);}catch(e){toast('Işık açılamadı');}}},'Işık');
+  const shotB=h('button',{class:'shot',title:'Çek',onclick:()=>shoot()});shotB.setAttribute('aria-label','Çek');
+  ov._close=()=>{stop();scanMenu();};
+  ov.append(h('div',{class:'camt'},h('button',{onclick:ov._close},'✕ Kapat'),cnt,fl,torchB),stage,hintEl,h('div',{class:'camb'},autoB,shotB,h('button',{class:'pri',onclick:()=>{stop();if(scan.pages.length)scanFinish();else scanMenu();}},'Bitir')));
+  document.body.append(ov);upd();
+  const dq=(a,b)=>Math.max(...a.map((c,i)=>Math.hypot(c[0]-b[i][0],c[1]-b[i][1])));
+  async function shoot(){
+    if(busyShot||closed||video.readyState<2)return;busyShot=true;
+    try{const vw=video.videoWidth,vh=video.videoHeight,k=Math.min(1,2600/Math.max(vw,vh)),c=document.createElement('canvas');c.width=Math.round(vw*k);c.height=Math.round(vh*k);c.getContext('2d').drawImage(video,0,0,c.width,c.height);
+      const q=quad||detectQuad(c);wrapd.classList.add('fl');setTimeout(()=>wrapd.classList.remove('fl'),160);
+      if(!q){stop();scan.live=true;scanEdit(c);return;}
+      await tick();const w=warp(c,q,2200);docFilter(w,scan.filter||'doc');const bl=await toBlob(w,'image/jpeg',0.85);scan.pages.push({blob:bl,w:w.width,h:w.height});w.width=w.height=0;
+      shotQuad=q;armed=false;shotAt=Date.now();stable=0;upd();hintEl.textContent='Çekildi. Sıradaki sayfayı koyun';}
+    catch(e){console.error(e);toast('Çekilemedi');}finally{busyShot=false;}
+  }
+  const det=()=>{
+    if(closed||busyShot||video.readyState<2)return;const vw=video.videoWidth,vh=video.videoHeight;if(!vw)return;
+    small.width=240;small.height=Math.max(8,Math.round(240*vh/vw));small.getContext('2d').drawImage(video,0,0,small.width,small.height);
+    const q=detectQuad(small),x=ovc.getContext('2d'),W=ovc.width,H=ovc.height;x.clearRect(0,0,W,H);
+    if(q){nulls=0;stable=last&&dq(q,last)<0.022?stable+1:0;last=q;quad=q;
+      if(!armed&&Date.now()-shotAt>1500&&shotQuad&&dq(q,shotQuad)>0.07)armed=true;
+      const ready=armed&&stable>=2;x.strokeStyle=ready?'#22c55e':'#facc15';x.lineWidth=4;x.fillStyle=ready?'#22c55e33':'#facc1522';x.beginPath();x.moveTo(q[0][0]*W,q[0][1]*H);for(let i=1;i<4;i++)x.lineTo(q[i][0]*W,q[i][1]*H);x.closePath();x.fill();x.stroke();
+      if(armed)hintEl.textContent=auto?(stable>=2?'Sabit tutun…':'Belge bulundu; sabit tutun'):'Belge bulundu; çekmek için düğmeye basın';
+      if(auto&&armed&&stable>=5)shoot();
+    }else{stable=0;last=null;quad=null;nulls++;if(!armed&&nulls>=2)armed=true;if(armed)hintEl.textContent='Belgeyi koyu bir zemine koyup çerçeveye alın';}
+  };
+  addEventListener('resize',fit);
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:2560},height:{ideal:1440}},audio:false}).then(s=>{
+    if(closed){s.getTracks().forEach(t=>t.stop());return;}stream=s;video.srcObject=s;
+    video.onloadedmetadata=()=>{video.play().catch(()=>{});fit();timer=setInterval(det,180);try{const tr=s.getVideoTracks()[0],caps=tr.getCapabilities?tr.getCapabilities():{};if(caps.torch)torchB.hidden=false;}catch(e){}};
+  }).catch(e=>{console.warn(e);stop();toast('Kameraya erişilemedi. Kamera iznini verin ya da "Kamerayla çek" seçeneğini kullanın',6000);scanMenu();});
+}
+async function natSend(name,mime,blob,mode){
+  const buf=new Uint8Array(await blob.arrayBuffer()),CH=1<<19;NAT.begin(name,mime||'application/octet-stream');
+  for(let i=0;i<buf.length;i+=CH){let s='';const part=buf.subarray(i,i+CH);for(let j=0;j<part.length;j+=8192)s+=String.fromCharCode.apply(null,part.subarray(j,j+8192));NAT.chunk(btoa(s));}
+  const r=NAT.end(mode||'save');if(r)throw new Error(r);
+}
+async function openIncoming(files){
+  if(!files||!files.length)return;document.querySelectorAll('.ov').forEach(o=>{try{o.remove();}catch(e){}});
+  if(S.pages.length){if(S.dirty)await quickSave();resetDoc();draftClear();}
+  await openFiles(files);
+  if(S.pages.length&&files.length===1&&/pdf/i.test(files[0].type+' '+files[0].name))showView('read');
+}
+let natBusy=false;
+async function takeNative(){
+  if(!NAT||natBusy)return;natBusy=true;
+  try{const n=NAT.pending();if(!n)return;const fs=[],CH=1<<20;
+    for(let i=0;i<n;i++){const parts=[];for(let off=0;;){const b=NAT.pendingRead(i,off,CH);if(!b)break;const bin=atob(b),u=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k);parts.push(u);off+=u.length;if(u.length<CH)break;}
+      fs.push(new File(parts,NAT.pendingName(i)||'belge.pdf',{type:NAT.pendingType(i)||''}));}
+    NAT.pendingClear();await openIncoming(fs);}
+  catch(e){console.error(e);busy(null);toast('Dosya açılamadı');}finally{natBusy=false;}
+}
+window.takeNative=takeNative;
 
 /* ---------- wiring ---------- */
 $('#hPdf').onclick=async()=>openFiles(await pickFiles('application/pdf,.pdf',true));
 $('#hImg').onclick=async()=>openFiles(await pickFiles('image/*',true));
+if(/Android/i.test(navigator.userAgent)&&!NAT&&!inHost)$('#hApk').hidden=false;
 $('#hBlank').onclick=()=>addBlank();$('#hScan').onclick=()=>scanStart();
 $('#bAdd').onclick=addMenu;$('#bUndo').onclick=undo;$('#bRedo').onclick=redo;$('#bTools').onclick=toolsMenu;$('#bSave').onclick=saveDialog;
 $('#tPages').onclick=()=>showView('pages');$('#tRead').onclick=()=>showView('read');$('#bHome').onclick=closeDoc;$('#tEdit').onclick=()=>{S.zoomSet=false;showView('edit');};
@@ -1405,10 +1489,11 @@ addEventListener('unhandledrejection',e=>{const r=e.reason,m=String((r&&(r.name+
 (async()=>{
   const shared=!inHost&&/[?&]shared=1/.test(location.search);if(shared){try{history.replaceState(null,'',location.pathname);}catch(e){}}
   const o=await draftCheck();
-  if(shared){if(o&&await draftRestore(o)){await quickSave();resetDoc();draftClear();refresh();}await takeShared();return;}
+  let nat=false;try{nat=!!NAT&&NAT.pending()>0;}catch(e){}
+  if(shared||nat){if(o&&await draftRestore(o)){await quickSave();resetDoc();draftClear();refresh();}if(shared)await takeShared();if(nat)await takeNative();return;}
   if(o&&!S.pages.length)modal({title:'Kaydedilmemiş çalışma bulundu',body:h('p',{class:'note'},'"'+o.name+'" · '+o.pages.length+' sayfa · '+new Date(o.time||Date.now()).toLocaleString('tr-TR')+'. Kaldığınız yerden devam edebilirsiniz.'),actions:[{label:'Sil',bad:true,fn:()=>{draftClear();}},{label:'Devam et',primary:true,fn:()=>{draftRestore(o);}}]});
 })();
-if('launchQueue' in window){try{launchQueue.setConsumer(async p=>{if(p.files&&p.files.length)openFiles(await Promise.all(p.files.map(f=>f.getFile())));});}catch(e){}}
+if('launchQueue' in window){try{launchQueue.setConsumer(async p=>{if(p.files&&p.files.length)openIncoming(await Promise.all(p.files.map(f=>f.getFile())));});}catch(e){}}
 if(!inHost&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>

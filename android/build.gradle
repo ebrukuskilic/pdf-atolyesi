@@ -1,0 +1,35 @@
+plugins { id 'com.android.application' version '8.7.3' }
+
+android {
+    namespace 'com.pdfatolyesi.app'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.pdfatolyesi.app'
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    signingConfigs {
+        release {
+            storeFile file('ci.jks')
+            storePassword System.getenv('KS_PASS') ?: 'pdfatolyesi'
+            keyAlias 'pdf'
+            keyPassword System.getenv('KS_PASS') ?: 'pdfatolyesi'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
